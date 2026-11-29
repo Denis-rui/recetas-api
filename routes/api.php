@@ -35,6 +35,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Rutas públicas de autenticación y recuperación de contraseña
     Route::prefix('auth')->name('auth.')->group(function () {
         Route::post('/registro', [AuthController::class, 'registro'])->middleware('throttle:api-registro')->name('registro');
+        Route::post('/registro/reenviar', [AuthController::class, 'reenviarCodigoRegistro'])
+            ->middleware('throttle:api-registro')->name('registro.reenviar');
+        Route::post('/registro/verificar', [AuthController::class, 'verificarCodigoRegistro'])
+            ->middleware('throttle:api-registro-verificar')->name('registro.verificar');
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:api-login')
             ->name('login');

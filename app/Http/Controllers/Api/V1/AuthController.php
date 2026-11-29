@@ -8,23 +8,60 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\LoginApiRequest;
 use App\Http\Requests\Api\V1\Auth\RegistroApiRequest;
 use App\Http\Resources\Api\V1\PerfilResource;
+use App\Models\RegistroPendiente;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
 {
-    /**
-     * Registra un nuevo usuario normal y devuelve el recurso de la cuenta creada (201 Created).
-     */
     public function registro(RegistroApiRequest $request, RegistrarUsuarioApi $accion): JsonResponse
     {
-        $usuario = $accion->ejecutar($request->validated());
+        return $this->respuestaRegistroPendiente($accion->iniciar($request->validated()));
+    }
+
+    public function reenviarCodigoRegistro(Request $request, RegistrarUsuarioApi $accion): JsonResponse
+    {
+        $datos = $request->validate(['solicitud_id' => ['required', 'uuid']]);
+
+        return $this->respuestaRegistroPendiente($accion->reenviar($datos['solicitud_id']));
+    }
+
+    public function verificarCodigoRegistro(Request $request, RegistrarUsuarioApi $accion): JsonResponse
+    {
+        $datos = $request->validate([
+            'solicitud_id' => ['required', 'uuid'],
+            'codigo' => ['required', 'string', 'regex:/\A[0-9]{6}\z/'],
+        ], ['codigo.regex' => 'El código debe tener exactamente 6 dígitos.']);
+
+        $usuario = $accion->verificar($datos['solicitud_id'], $datos['codigo']);
+        if (! $usuario instanceof User) {
+            return response()->json([
+                'codigo' => $usuario,
+                'mensaje' => match ($usuario) {
+                    'CODIGO_VENCIDO' => 'El código venció. Solicita uno nuevo.',
+                    'CODIGO_AGOTADO' => 'Alcanzaste el límite de intentos. Solicita un código nuevo.',
+                    default => 'El código ingresado es incorrecto.',
+                },
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         return response()->json([
             'mensaje' => 'Cuenta registrada exitosamente.',
             'usuario' => new PerfilResource($usuario),
         ], Response::HTTP_CREATED);
+    }
+
+    private function respuestaRegistroPendiente(RegistroPendiente $solicitud): JsonResponse
+    {
+        return response()->json([
+            'mensaje' => 'Solicitamos el envío de un código de verificación a tu correo.',
+            'solicitud_id' => $solicitud->solicitud_id,
+            'codigo_expira_en' => $solicitud->codigo_expira_en->toIso8601String(),
+            'solicitud_expira_en' => $solicitud->solicitud_expira_en->toIso8601String(),
+            'reenviar_en' => $solicitud->reenviar_en->toIso8601String(),
+        ], Response::HTTP_ACCEPTED);
     }
 
     /**

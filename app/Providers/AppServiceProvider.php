@@ -36,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
                 ->by('registro_hora:'.$request->ip())->response($respuestaLimite),
         ]);
 
+        RateLimiter::for('api-registro-verificar', fn (Request $request) => Limit::perMinute(10)
+            ->by('registro_verificar_ip:'.$request->ip())->response($respuestaLimite));
+
         RateLimiter::for('api-recuperacion-restablecer', fn (Request $request) => Limit::perMinute(max(1, (int) config('api.restablecer_por_minuto', 10)))
             ->by('restablecer:'.$request->ip())->response($respuestaLimite));
 

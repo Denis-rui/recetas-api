@@ -1,23 +1,43 @@
 <?php
 
+use App\Mail\CodigoRegistroMail;
+use App\Models\RegistroPendiente;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     RateLimiter::clear('login_account:usuario@ejemplo.com');
     RateLimiter::clear('login_ip:127.0.0.1');
 });
 
-test('registro exitoso devuelve 201 y perfil resource con rol usuario y activo', function () {
+test('registro crea la cuenta verificada solamente cuando se confirma el codigo', function () {
+    Mail::fake();
+
     $response = $this->postJson('/api/v1/auth/registro', [
         'name' => 'Carlos Mendoza',
-        'email' => 'carlos@ejemplo.com',
+        'email' => ' CARLOS@ejemplo.com ',
         'password' => 'PasswordSegura2026*',
         'password_confirmation' => 'PasswordSegura2026*',
     ]);
 
-    $response->assertCreated()
+    $response->assertAccepted()->assertJsonStructure([
+        'mensaje', 'solicitud_id', 'codigo_expira_en', 'solicitud_expira_en', 'reenviar_en',
+    ])->assertJsonMissingPath('usuario');
+
+    $this->assertDatabaseMissing('users', ['email' => 'carlos@ejemplo.com']);
+    Mail::assertQueued(CodigoRegistroMail::class, 'carlos@ejemplo.com');
+    $pendiente = RegistroPendiente::where('email', 'carlos@ejemplo.com')->sole();
+    expect(Hash::check('PasswordSegura2026*', $pendiente->password))->toBeTrue();
+
+    $datos = [
+        'solicitud_id' => $response->json('solicitud_id'),
+        'codigo' => Mail::queued(CodigoRegistroMail::class)->sole()->codigo,
+    ];
+
+    $this->postJson('/api/v1/auth/registro/verificar', $datos)->assertCreated()
         ->assertJsonStructure([
             'mensaje',
             'usuario' => ['id', 'name', 'email', 'foto_perfil_url', 'rol', 'activo'],
@@ -25,17 +45,27 @@ test('registro exitoso devuelve 201 y perfil resource con rol usuario y activo',
         ->assertJsonPath('usuario.name', 'Carlos Mendoza')
         ->assertJsonPath('usuario.email', 'carlos@ejemplo.com')
         ->assertJsonPath('usuario.rol', 'usuario')
-        ->assertJsonPath('usuario.activo', true);
+        ->assertJsonPath('usuario.activo', true)
+        ->assertJsonMissingPath('token');
 
     $this->assertDatabaseHas('users', [
         'email' => 'carlos@ejemplo.com',
         'rol' => 'usuario',
         'activo' => 1,
     ]);
+    $usuario = User::where('email', 'carlos@ejemplo.com')->sole();
+    expect($usuario->email_verified_at)->not->toBeNull();
+    $this->assertDatabaseMissing('registros_pendientes', ['email' => 'carlos@ejemplo.com']);
+    $this->postJson('/api/v1/auth/registro/verificar', $datos)->assertGone();
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'carlos@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+    ])->assertOk();
 });
 
 test('registro rechaza correos duplicados con 422', function () {
-    User::factory()->create(['email' => 'duplicado@ejemplo.com']);
+    Mail::fake();
+    User::factory()->create(['email' => 'Duplicado@ejemplo.com']);
 
     $response = $this->postJson('/api/v1/auth/registro', [
         'name' => 'Otro Nombre',
@@ -46,9 +76,12 @@ test('registro rechaza correos duplicados con 422', function () {
 
     $response->assertStatus(422)
         ->assertJsonValidationErrors(['email']);
+    Mail::assertNothingOutgoing();
 });
 
 test('registro no permite asignarse rol administrador ni modificar activo o email_verified_at', function () {
+    Mail::fake();
+    $this->freezeSecond();
     $response = $this->postJson('/api/v1/auth/registro', [
         'name' => 'Intento Admin',
         'email' => 'intento@ejemplo.com',
@@ -56,17 +89,22 @@ test('registro no permite asignarse rol administrador ni modificar activo o emai
         'password_confirmation' => 'PasswordSegura2026*',
         'rol' => 'administrador',
         'activo' => false,
-        'email_verified_at' => now()->toDateTimeString(),
+        'email_verified_at' => '2000-01-01 00:00:00',
     ]);
 
-    $response->assertCreated()
+    $response->assertAccepted();
+
+    $this->postJson('/api/v1/auth/registro/verificar', [
+        'solicitud_id' => $response->json('solicitud_id'),
+        'codigo' => Mail::queued(CodigoRegistroMail::class)->sole()->codigo,
+    ])->assertCreated()
         ->assertJsonPath('usuario.rol', 'usuario')
         ->assertJsonPath('usuario.activo', true);
 
     $user = User::where('email', 'intento@ejemplo.com')->first();
     expect($user->rol)->toBe('usuario')
         ->and($user->activo)->toBeTrue()
-        ->and($user->email_verified_at)->toBeNull();
+        ->and($user->email_verified_at->toDateTimeString())->toBe(now()->toDateTimeString());
 });
 
 test('registro exige contrasena de al menos 12 caracteres y confirmacion', function () {
@@ -89,6 +127,131 @@ test('registro exige contrasena de al menos 12 caracteres y confirmacion', funct
 
     $responseMismatch->assertStatus(422)
         ->assertJsonValidationErrors(['password']);
+});
+
+test('el codigo de registro vence a los diez minutos y el reenvio extiende la solicitud', function () {
+    Mail::fake();
+    $this->freezeSecond();
+    $registro = $this->postJson('/api/v1/auth/registro', [
+        'name' => 'Persona Nueva',
+        'email' => 'vigencia@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+        'password_confirmation' => 'PasswordSegura2026*',
+    ])->assertAccepted();
+    $solicitud = ['solicitud_id' => $registro->json('solicitud_id')];
+    $anterior = Mail::queued(CodigoRegistroMail::class)->sole()->codigo;
+
+    $this->postJson('/api/v1/auth/registro/reenviar', $solicitud)->assertTooManyRequests()
+        ->assertHeader('Retry-After', '60');
+
+    $this->travel(10)->minutes();
+    $this->postJson('/api/v1/auth/registro/verificar', $solicitud + ['codigo' => $anterior])
+        ->assertUnprocessable()->assertJsonPath('codigo', 'CODIGO_VENCIDO');
+
+    $this->travel(15)->minutes();
+    $this->postJson('/api/v1/auth/registro/reenviar', $solicitud)->assertAccepted()
+        ->assertJsonPath('solicitud_expira_en', now()->addMinutes(30)->toIso8601String());
+    $nuevo = Mail::queued(CodigoRegistroMail::class)->last()->codigo;
+    expect($nuevo)->not->toBe($anterior);
+
+    $this->travel(6)->minutes();
+    $this->postJson('/api/v1/auth/registro/verificar', $solicitud + ['codigo' => $anterior])
+        ->assertUnprocessable()->assertJsonPath('codigo', 'CODIGO_INCORRECTO');
+    $this->postJson('/api/v1/auth/registro/verificar', $solicitud + ['codigo' => $nuevo])
+        ->assertCreated();
+});
+
+test('cinco errores invalidan el codigo aunque despues se ingrese el correcto', function () {
+    Mail::fake();
+    $registro = $this->postJson('/api/v1/auth/registro', [
+        'name' => 'Persona Nueva',
+        'email' => 'intentos@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+        'password_confirmation' => 'PasswordSegura2026*',
+    ])->assertAccepted();
+    $solicitud = ['solicitud_id' => $registro->json('solicitud_id')];
+    $correcto = Mail::queued(CodigoRegistroMail::class)->sole()->codigo;
+    $incorrecto = $correcto === '000000' ? '000001' : '000000';
+
+    for ($intento = 1; $intento <= 5; $intento++) {
+        $this->postJson('/api/v1/auth/registro/verificar', $solicitud + ['codigo' => $incorrecto])
+            ->assertUnprocessable()
+            ->assertJsonPath('codigo', $intento === 5 ? 'CODIGO_AGOTADO' : 'CODIGO_INCORRECTO');
+    }
+
+    $this->postJson('/api/v1/auth/registro/verificar', $solicitud + ['codigo' => $correcto])
+        ->assertUnprocessable()->assertJsonPath('codigo', 'CODIGO_AGOTADO');
+    $this->assertDatabaseMissing('users', ['email' => 'intentos@ejemplo.com']);
+});
+
+test('una solicitud caducada se elimina sin crear cuenta y permite empezar de nuevo', function () {
+    Mail::fake();
+    $datos = [
+        'name' => 'Persona Nueva',
+        'email' => 'caducado@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+        'password_confirmation' => 'PasswordSegura2026*',
+    ];
+    $registro = $this->postJson('/api/v1/auth/registro', $datos)->assertAccepted();
+    $solicitud = ['solicitud_id' => $registro->json('solicitud_id')];
+
+    $this->travel(30)->minutes();
+    $this->postJson('/api/v1/auth/registro/reenviar', $solicitud)->assertGone();
+    $this->artisan('model:prune', ['--model' => [RegistroPendiente::class]])->assertSuccessful();
+    $this->assertDatabaseMissing('registros_pendientes', ['email' => 'caducado@ejemplo.com']);
+    $this->assertDatabaseMissing('users', ['email' => 'caducado@ejemplo.com']);
+    Mail::assertQueuedCount(1);
+    $this->postJson('/api/v1/auth/registro', $datos)->assertAccepted();
+});
+
+test('una solicitud ajena y un correo ocupado antes de confirmar no permiten crear cuenta', function () {
+    Mail::fake();
+    $registro = $this->postJson('/api/v1/auth/registro', [
+        'name' => 'Persona Nueva',
+        'email' => 'ocupado@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+        'password_confirmation' => 'PasswordSegura2026*',
+    ])->assertAccepted();
+    $codigo = Mail::queued(CodigoRegistroMail::class)->sole()->codigo;
+
+    $this->postJson('/api/v1/auth/registro/verificar', [
+        'solicitud_id' => (string) Str::uuid(),
+        'codigo' => $codigo,
+    ])->assertGone();
+
+    $usuario = User::factory()->create(['email' => 'OCUPADO@ejemplo.com']);
+    $this->postJson('/api/v1/auth/registro/verificar', [
+        'solicitud_id' => $registro->json('solicitud_id'),
+        'codigo' => $codigo,
+    ])->assertConflict();
+    expect(User::whereRaw('LOWER(email) = ?', ['ocupado@ejemplo.com'])->sole()->id)->toBe($usuario->id);
+});
+
+test('iniciar el registro desde otro dispositivo respeta la espera y reemplaza la solicitud previa', function () {
+    Mail::fake();
+    $this->freezeSecond();
+    $datos = [
+        'name' => 'Persona Nueva',
+        'email' => 'reemplazo@ejemplo.com',
+        'password' => 'PasswordSegura2026*',
+        'password_confirmation' => 'PasswordSegura2026*',
+    ];
+    $primera = $this->postJson('/api/v1/auth/registro', $datos)->assertAccepted();
+    $codigoAnterior = Mail::queued(CodigoRegistroMail::class)->sole()->codigo;
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.20'])
+        ->postJson('/api/v1/auth/registro', $datos)->assertTooManyRequests();
+    Mail::assertQueuedCount(1);
+
+    $this->travel(60)->seconds();
+    $segunda = $this->postJson('/api/v1/auth/registro', array_replace($datos, ['name' => 'Otro Nombre']))
+        ->assertAccepted();
+    expect($segunda->json('solicitud_id'))->not->toBe($primera->json('solicitud_id'));
+
+    $this->postJson('/api/v1/auth/registro/verificar', [
+        'solicitud_id' => $primera->json('solicitud_id'),
+        'codigo' => $codigoAnterior,
+    ])->assertGone();
+    $this->assertDatabaseMissing('users', ['email' => 'reemplazo@ejemplo.com']);
 });
 
 test('login exitoso permite ingresar a usuario normal y administrador activo con token Bearer', function () {

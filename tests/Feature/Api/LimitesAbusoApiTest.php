@@ -2,19 +2,22 @@
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 test('registro limita por IP devuelve Retry-After y no crea la cuenta rechazada', function () {
+    Mail::fake();
     config(['api.registro_por_minuto' => 1]);
     $datos = ['name' => 'Cuenta Inicial', 'email' => 'uno@example.test', 'password' => 'ClaveSegura2026*', 'password_confirmation' => 'ClaveSegura2026*'];
-    $this->postJson('/api/v1/auth/registro', $datos)->assertCreated();
+    $this->postJson('/api/v1/auth/registro', $datos)->assertAccepted();
     $datos['email'] = 'dos@example.test';
     $this->postJson('/api/v1/auth/registro', $datos)->assertTooManyRequests()
         ->assertHeader('Retry-After')->assertJsonStructure(['mensaje', 'retry_after']);
-    expect(User::query()->count())->toBe(1);
+    expect(User::query()->count())->toBe(0);
+    $this->assertDatabaseMissing('registros_pendientes', ['email' => 'dos@example.test']);
 
     $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.20'])
-        ->postJson('/api/v1/auth/registro', $datos)->assertCreated();
+        ->postJson('/api/v1/auth/registro', $datos)->assertAccepted();
 });
 
 test('el limite horario del registro persiste al vencer la ventana por minuto', function () {

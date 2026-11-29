@@ -18,7 +18,7 @@ class RegistroApiRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ];
     }
@@ -33,7 +33,6 @@ class RegistroApiRequest extends FormRequest
             'name.max' => 'El nombre completo no debe superar los 255 caracteres.',
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'Debe ingresar un formato de correo electrónico válido.',
-            'email.unique' => 'Este correo electrónico ya se encuentra registrado.',
             'password.required' => 'La contraseña es obligatoria.',
             'password.min' => 'La contraseña debe tener al menos 12 caracteres.',
             'password.confirmed' => 'La confirmación de la contraseña no coincide.',
