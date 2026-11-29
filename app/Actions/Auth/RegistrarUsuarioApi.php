@@ -30,8 +30,9 @@ class RegistrarUsuarioApi
 
         try {
             return DB::transaction(function () use ($datos, $email): RegistroPendiente {
-                if ($this->correoOcupado($email)) {
-                    throw ValidationException::withMessages(['email' => self::MENSAJE_CORREO_OCUPADO]);
+                $mensaje = $this->mensajeCorreoOcupado($email);
+                if ($mensaje !== null) {
+                    throw ValidationException::withMessages(['email' => $mensaje]);
                 }
 
                 $solicitud = RegistroPendiente::query()->where('email', $email)->lockForUpdate()->first()
@@ -56,8 +57,9 @@ class RegistrarUsuarioApi
     {
         return DB::transaction(function () use ($solicitudId): RegistroPendiente {
             $solicitud = $this->bloquearSolicitudVigente($solicitudId);
-            if ($this->correoOcupado($solicitud->email)) {
-                throw new ConflictHttpException(self::MENSAJE_CORREO_OCUPADO);
+            $mensaje = $this->mensajeCorreoOcupado($solicitud->email);
+            if ($mensaje !== null) {
+                throw new ConflictHttpException($mensaje);
             }
 
             $this->comprobarEspera($solicitud);
@@ -90,8 +92,9 @@ class RegistrarUsuarioApi
                         : 'CODIGO_INCORRECTO';
                 }
 
-                if ($this->correoOcupado($solicitud->email)) {
-                    throw new ConflictHttpException(self::MENSAJE_CORREO_OCUPADO);
+                $mensaje = $this->mensajeCorreoOcupado($solicitud->email);
+                if ($mensaje !== null) {
+                    throw new ConflictHttpException($mensaje);
                 }
 
                 $usuario = new User([
@@ -112,9 +115,15 @@ class RegistrarUsuarioApi
         }
     }
 
-    private function correoOcupado(string $email): bool
+    private function mensajeCorreoOcupado(string $email): ?string
     {
-        return User::query()->whereRaw('LOWER(email) = ?', [$email])->exists();
+        $usuario = User::query()->whereRaw('LOWER(email) = ?', [$email])->first(['id', 'solo_google']);
+
+        return match (true) {
+            $usuario === null => null,
+            ! $usuario->permitePassword() => 'Este correo ya está registrado. Continúa con Google para acceder a tu cuenta.',
+            default => self::MENSAJE_CORREO_OCUPADO,
+        };
     }
 
     private function bloquearSolicitudVigente(string $solicitudId): RegistroPendiente

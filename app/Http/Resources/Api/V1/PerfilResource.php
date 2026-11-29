@@ -25,6 +25,8 @@ class PerfilResource extends JsonResource
             'foto_perfil_url' => $this->foto_perfil ? route('api.v1.perfil.foto') : null,
             'rol' => $this->rol,
             'activo' => (bool) $this->activo,
+            'solo_google' => (bool) $this->solo_google,
+            'google_vinculado' => $this->google_sub !== null,
         ];
     }
 }

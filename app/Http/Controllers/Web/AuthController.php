@@ -31,7 +31,7 @@ class AuthController extends Controller
     {
         $request->ensureIsNotRateLimited();
 
-        $credenciales = $request->only('email', 'password');
+        $credenciales = $request->only('email', 'password') + ['solo_google' => false];
         $recordar = $request->boolean('remember');
 
         if (! Auth::attempt($credenciales, $recordar)) {

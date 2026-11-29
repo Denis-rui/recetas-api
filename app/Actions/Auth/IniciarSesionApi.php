@@ -16,7 +16,7 @@ class IniciarSesionApi
         $email = strtolower(trim($email));
         $previo = User::query()->where('email', $email)->first();
 
-        if (! $previo || ! Hash::check($password, $previo->password)) {
+        if (! $previo || ! $previo->permitePassword() || ! Hash::check($password, $previo->password)) {
             return null;
         }
 
@@ -24,7 +24,7 @@ class IniciarSesionApi
             $usuario = User::query()->whereKey($previo->id)->lockForUpdate()->first();
 
             // La comprobación costosa se hizo fuera del bloqueo; solo sirve si el hash sigue vigente.
-            if (! $usuario || ! $usuario->estaActivo()
+            if (! $usuario || ! $usuario->estaActivo() || ! $usuario->permitePassword()
                 || strtolower($usuario->email) !== $email
                 || ! hash_equals($previo->password, $usuario->password)) {
                 return null;

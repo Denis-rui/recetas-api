@@ -36,7 +36,8 @@ class VerificarCodigoRecuperacion
                 ->lockForUpdate()
                 ->first();
 
-            if (! $usuario || ! $usuario->estaActivo() || strtolower((string) $usuario->email) !== $emailNormalizado) {
+            if (! $usuario || ! $usuario->estaActivo() || ! $usuario->permitePassword()
+                || strtolower((string) $usuario->email) !== $emailNormalizado) {
                 // Si la cuenta ya no existe con ese correo o está inactiva, invalidar recuperaciones pendientes de este correo
                 DB::table('recuperaciones_password')
                     ->where('email', $emailNormalizado)

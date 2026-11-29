@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccesoGoogleController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoCategoriaController;
 use App\Http\Controllers\Api\V1\CatalogoIngredienteController;
@@ -42,6 +43,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/login', [AuthController::class, 'login'])
             ->middleware('throttle:api-login')
             ->name('login');
+        Route::post('/google', [AccesoGoogleController::class, 'login'])
+            ->middleware('throttle:api-google')->name('google');
 
         Route::prefix('recuperacion')->name('recuperacion.')->group(function () {
             Route::post('/solicitar', [RecuperacionPasswordController::class, 'solicitar'])
@@ -67,6 +70,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/foto', [PerfilController::class, 'foto'])->name('foto');
             Route::post('/foto', [PerfilController::class, 'actualizarFoto'])->middleware('throttle:api-imagenes')->name('foto.subir');
             Route::put('/password', [PerfilController::class, 'cambiarPassword'])->name('password');
+            Route::post('/google', [AccesoGoogleController::class, 'vincular'])
+                ->middleware('throttle:api-google-vincular')->name('google');
         });
 
         Route::prefix('mis-recetas')->name('mis-recetas.')->group(function () {

@@ -40,7 +40,8 @@ class SolicitarRecuperacionPassword
                 ->lockForUpdate()
                 ->first();
 
-            if (! $usuario || ! $usuario->estaActivo() || strtolower((string) $usuario->email) !== $emailNormalizado) {
+            if (! $usuario || ! $usuario->estaActivo() || ! $usuario->permitePassword()
+                || strtolower((string) $usuario->email) !== $emailNormalizado) {
                 return;
             }
 

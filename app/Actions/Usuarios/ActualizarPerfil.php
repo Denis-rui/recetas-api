@@ -67,6 +67,12 @@ class ActualizarPerfil
                 }
 
                 if (array_key_exists('email', $datos) && strtolower((string) $datos['email']) !== strtolower((string) $emailAnterior)) {
+                    if (! $userRecord->permitePassword()) {
+                        throw ValidationException::withMessages([
+                            'email' => 'El correo del perfil se conserva en las cuentas que solo usan Google.',
+                        ]);
+                    }
+
                     $userRecord->email = $datos['email'];
                     $userRecord->email_verified_at = null;
                     $usuario->email = $datos['email'];

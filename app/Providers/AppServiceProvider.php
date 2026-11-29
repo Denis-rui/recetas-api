@@ -39,6 +39,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api-registro-verificar', fn (Request $request) => Limit::perMinute(10)
             ->by('registro_verificar_ip:'.$request->ip())->response($respuestaLimite));
 
+        RateLimiter::for('api-google', fn (Request $request) => Limit::perMinute(10)
+            ->by('google_ip:'.$request->ip())->response($respuestaLimite));
+
+        RateLimiter::for('api-google-vincular', fn (Request $request) => Limit::perMinute(5)
+            ->by('google_vincular_usuario:'.$request->user()->id)->response($respuestaLimite));
+
         RateLimiter::for('api-recuperacion-restablecer', fn (Request $request) => Limit::perMinute(max(1, (int) config('api.restablecer_por_minuto', 10)))
             ->by('restablecer:'.$request->ip())->response($respuestaLimite));
 

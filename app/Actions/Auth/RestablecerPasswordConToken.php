@@ -44,7 +44,7 @@ class RestablecerPasswordConToken
             // 1. Bloqueo pesimista del usuario primero (orden canónico)
             $usuario = User::where('id', $previa->user_id)->lockForUpdate()->first();
 
-            if (! $usuario || ! $usuario->estaActivo()) {
+            if (! $usuario || ! $usuario->estaActivo() || ! $usuario->permitePassword()) {
                 return ['exito' => false];
             }
 

@@ -20,7 +20,7 @@ class CambiarPassword
         return DB::transaction(function () use ($usuario, $nuevaPassword) {
             // Bloqueo pesimista del usuario primero (orden canónico)
             $userRecord = User::where('id', $usuario->id)->lockForUpdate()->first();
-            if (! $userRecord || ! $userRecord->estaActivo()
+            if (! $userRecord || ! $userRecord->estaActivo() || ! $userRecord->permitePassword()
                 || ! hash_equals($usuario->password, $userRecord->password)) {
                 throw ValidationException::withMessages([
                     'current_password' => 'Las credenciales cambiaron o la cuenta está inactiva. Inicie sesión nuevamente.',

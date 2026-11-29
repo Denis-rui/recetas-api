@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'foto_perfil', 'rol', 'activo'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'google_sub'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -28,6 +28,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'solo_google' => 'boolean',
         ];
     }
 
@@ -39,6 +40,11 @@ class User extends Authenticatable
     public function estaActivo(): bool
     {
         return (bool) $this->activo;
+    }
+
+    public function permitePassword(): bool
+    {
+        return ! $this->solo_google;
     }
 
     protected function iniciales(): Attribute
