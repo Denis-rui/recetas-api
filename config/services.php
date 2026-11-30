@@ -26,6 +26,11 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
     ],
 
+    'expo_push' => [
+        'enabled' => env('EXPO_PUSH_ENABLED', false),
+        'access_token' => env('EXPO_PUSH_ACCESS_TOKEN'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

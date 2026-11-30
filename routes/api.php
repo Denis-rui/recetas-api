@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogoCategoriaController;
 use App\Http\Controllers\Api\V1\CatalogoIngredienteController;
 use App\Http\Controllers\Api\V1\CatalogoRecetaController;
+use App\Http\Controllers\Api\V1\DispositivoPushController;
 use App\Http\Controllers\Api\V1\FavoritoController;
 use App\Http\Controllers\Api\V1\MisRecetasController;
 use App\Http\Controllers\Api\V1\MisSolicitudesController;
@@ -62,6 +63,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Rutas protegidas para cuentas activas (tokens móviles de Sanctum)
     Route::middleware(['auth:sanctum', 'api.activo', 'throttle:api-escrituras'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::put('/notificaciones/dispositivo', [DispositivoPushController::class, 'actualizar'])->name('notificaciones.dispositivo.actualizar');
+        Route::delete('/notificaciones/dispositivo', [DispositivoPushController::class, 'eliminar'])->name('notificaciones.dispositivo.eliminar');
         Route::get('/admin/categorias', [CatalogoCategoriaController::class, 'adminIndex'])->name('admin.categorias.index');
 
         Route::prefix('perfil')->name('perfil.')->group(function () {

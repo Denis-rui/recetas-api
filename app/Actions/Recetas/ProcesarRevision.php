@@ -2,10 +2,13 @@
 
 namespace App\Actions\Recetas;
 
+use App\Actions\Notificaciones\EnviarResultadoRevision;
+use App\Models\DispositivoPush;
 use App\Models\Receta;
 use App\Models\SolicitudRevision;
 use App\Models\User;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -77,6 +80,16 @@ class ProcesarRevision
             $actual->revisado_por = $adminActual->id;
             $actual->revisada_en = now();
             $actual->save();
+
+            if (config('services.expo_push.enabled') && $actual->solicitante?->estaActivo()) {
+                DB::afterCommit(fn () => rescue(function () use ($actual): void {
+                    DispositivoPush::query()->paraUsuario($actual->solicitante)
+                        ->select(['id', 'personal_access_token_id'])
+                        ->eachById(fn (DispositivoPush $dispositivo) => rescue(fn () => Bus::dispatch(
+                            new EnviarResultadoRevision($actual->id, $dispositivo->id, $dispositivo->personal_access_token_id)
+                        )));
+                }));
+            }
 
             return $actual;
         }, attempts: 3);
