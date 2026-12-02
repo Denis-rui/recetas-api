@@ -10,13 +10,13 @@ use App\Models\Ingrediente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
 
 class IngredienteController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Ingrediente::class);
 
@@ -30,7 +30,16 @@ class IngredienteController extends Controller
             ->paginate(20)
             ->appends($buscar === '' ? [] : ['buscar' => $buscar]);
 
-        return view('ingredientes.index', compact('ingredientes', 'buscar'));
+        $vista = $request->ajax() ? 'ingredientes.listado' : 'ingredientes.index';
+        $respuesta = response()->view($vista, compact('ingredientes', 'buscar'))
+            ->header('Vary', 'X-Requested-With');
+
+        if ($request->ajax()) {
+            $respuesta->header('Cache-Control', 'private, no-store')
+                ->header('X-Listado-Ingredientes', '1');
+        }
+
+        return $respuesta;
     }
 
     public function store(GuardarIngredienteRequest $request, GuardarIngrediente $accion): RedirectResponse

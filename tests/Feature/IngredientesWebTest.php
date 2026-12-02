@@ -74,6 +74,30 @@ test('busca nombres literalmente y conserva el filtro al paginar', function () {
         ->assertDontSee('Cacao 100% 01');
 });
 
+test('devuelve solo el listado filtrado y paginado para la búsqueda asíncrona', function () {
+    foreach (range(1, 21) as $numero) {
+        Ingrediente::factory()->create(['nombre' => sprintf('Albahaca %02d', $numero)]);
+    }
+    Ingrediente::factory()->create(['nombre' => 'Cebolla']);
+
+    $this->actingAs(adminIngredientes())
+        ->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])
+        ->get('/ingredientes?buscar=Albahaca&page=2')
+        ->assertOk()
+        ->assertHeader('X-Listado-Ingredientes', '1')
+        ->assertSee('Albahaca 21')
+        ->assertDontSee('Albahaca 01')
+        ->assertDontSee('Cebolla')
+        ->assertDontSee('Nuevo ingrediente')
+        ->assertSee('buscar=Albahaca&amp;page=1', false);
+});
+
+test('exige una sesión para devolver el listado asíncrono', function () {
+    $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])
+        ->get('/ingredientes?buscar=Arroz')
+        ->assertUnauthorized();
+});
+
 test('valida el nombre y permite guardar el mismo nombre al editar un ingrediente', function () {
     $ingrediente = Ingrediente::factory()->create(['nombre' => 'Azúcar']);
     Ingrediente::factory()->create(['nombre' => 'Sal']);
