@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CategoriaController;
+use App\Http\Controllers\Web\IngredienteController;
 use App\Http\Controllers\Web\PerfilController;
 use App\Http\Controllers\Web\RecetaPublicadaController;
 use App\Http\Controllers\Web\RevisionRecetaController;
@@ -12,6 +13,7 @@ Route::pattern('usuario', '[1-9][0-9]*');
 Route::pattern('solicitud', '[1-9][0-9]*');
 Route::pattern('categoria', '[1-9][0-9]*');
 Route::pattern('subcategoria', '[1-9][0-9]*');
+Route::pattern('ingrediente', '[1-9][0-9]*');
 Route::pattern('receta', '[1-9][0-9]*');
 
 // Rutas de acceso (invitados)
@@ -55,6 +57,12 @@ Route::middleware(['auth', 'admin.activo'])->group(function () {
     Route::post('/categorias/{categoria}/subcategorias', [CategoriaController::class, 'storeSubcategoria'])->name('categorias.subcategorias.store');
     Route::match(['put', 'patch'], '/categorias/{categoria}/subcategorias/{subcategoria}', [CategoriaController::class, 'updateSubcategoria'])->name('categorias.subcategorias.update');
     Route::delete('/categorias/{categoria}/subcategorias/{subcategoria}', [CategoriaController::class, 'destroySubcategoria'])->name('categorias.subcategorias.destroy');
+
+    // Gestión del catálogo de ingredientes
+    Route::get('/ingredientes', [IngredienteController::class, 'index'])->name('ingredientes.index');
+    Route::post('/ingredientes', [IngredienteController::class, 'store'])->name('ingredientes.store');
+    Route::match(['put', 'patch'], '/ingredientes/{ingrediente}', [IngredienteController::class, 'update'])->name('ingredientes.update');
+    Route::delete('/ingredientes/{ingrediente}', [IngredienteController::class, 'destroy'])->name('ingredientes.destroy');
 
     // Editor administrativo de recetas publicadas y vigentes
     Route::get('/recetas', [RecetaPublicadaController::class, 'index'])

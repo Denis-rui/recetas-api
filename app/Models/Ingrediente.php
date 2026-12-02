@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,6 +14,17 @@ class Ingrediente extends Model
     use HasFactory;
 
     protected $table = 'ingredientes';
+
+    public function scopeBuscarPorNombre(Builder $query, ?string $buscar): Builder
+    {
+        if ($buscar === null || $buscar === '') {
+            return $query;
+        }
+
+        $termino = strtr($buscar, ['!' => '!!', '%' => '!%', '_' => '!_']);
+
+        return $query->whereRaw("nombre LIKE ? ESCAPE '!'", ["%{$termino}%"]);
+    }
 
     public function recetas(): BelongsToMany
     {

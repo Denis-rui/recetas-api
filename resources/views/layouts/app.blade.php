@@ -96,6 +96,15 @@
                 Categorías
             </a>
 
+            <a href="{{ route('ingredientes.index') }}"
+               @if (request()->routeIs('ingredientes.*')) aria-current="page" @endif
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('ingredientes.*') ? 'bg-amber-50 text-amber-800 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
+                <svg class="w-5 h-5 shrink-0 {{ request()->routeIs('ingredientes.*') ? 'text-amber-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h18a9 9 0 0 1-18 0ZM9 21h6M12 12C12 6 15 3 20 3c0 5-3 8-8 9Zm0 0C12 8 9 5 5 5c0 4 3 7 7 7Z" />
+                </svg>
+                Ingredientes
+            </a>
+
             <a href="{{ route('perfil.edit') }}" 
                class="flex items-center px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('perfil.*') ? 'bg-amber-50 text-amber-800 font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
                 <svg class="w-5 h-5 mr-3 {{ request()->routeIs('perfil.*') ? 'text-amber-600' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">

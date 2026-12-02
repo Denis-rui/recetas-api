@@ -10,36 +10,17 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class CatalogoIngredienteController extends Controller
 {
-    private const CARACTER_ESCAPE = '!';
-
     public function index(ListarIngredientesRequest $request): AnonymousResourceCollection
     {
-        $query = Ingrediente::query();
-
-        $buscar = $request->validated('buscar');
-        if ($buscar !== null && $buscar !== '') {
-            $busquedaEscapada = $this->escaparComodinesLike($buscar, self::CARACTER_ESCAPE);
-            $terminoLike = "%{$busquedaEscapada}%";
-            $query->whereRaw("nombre LIKE ? ESCAPE '!'", [$terminoLike]);
-        }
-
         $perPage = (int) $request->input('per_page', 15);
 
-        $ingredientes = $query
+        $ingredientes = Ingrediente::query()
+            ->buscarPorNombre($request->validated('buscar'))
             ->orderBy('nombre')
             ->orderBy('id')
             ->paginate($perPage)
             ->withQueryString();
 
         return IngredienteResource::collection($ingredientes);
-    }
-
-    private function escaparComodinesLike(string $valor, string $caracterEscape = '!'): string
-    {
-        return str_replace(
-            [$caracterEscape, '%', '_'],
-            [$caracterEscape.$caracterEscape, $caracterEscape.'%', $caracterEscape.'_'],
-            $valor
-        );
     }
 }
