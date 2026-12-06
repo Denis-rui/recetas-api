@@ -4,6 +4,7 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CategoriaController;
 use App\Http\Controllers\Web\IngredienteController;
 use App\Http\Controllers\Web\PerfilController;
+use App\Http\Controllers\Web\RecetaCompartidaController;
 use App\Http\Controllers\Web\RecetaPublicadaController;
 use App\Http\Controllers\Web\RevisionRecetaController;
 use App\Http\Controllers\Web\UsuarioController;
@@ -15,6 +16,10 @@ Route::pattern('categoria', '[1-9][0-9]*');
 Route::pattern('subcategoria', '[1-9][0-9]*');
 Route::pattern('ingrediente', '[1-9][0-9]*');
 Route::pattern('receta', '[1-9][0-9]*');
+
+// Enlaces públicos para compartir recetas publicadas (App Links y redirección al esquema propio)
+Route::get('/receta/{receta}', [RecetaCompartidaController::class, 'redirigir'])->name('recetas.compartida');
+Route::get('/.well-known/assetlinks.json', [RecetaCompartidaController::class, 'assetlinks'])->name('assetlinks');
 
 // Rutas de acceso (invitados)
 Route::middleware('guest')->group(function () {
